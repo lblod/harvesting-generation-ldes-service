@@ -1,7 +1,7 @@
 {
   "name": "ldes-generation-service",
   "version": "0.1.0",
-  "description": "Microservice that generates LDES feeds (zittingen, besluiten) per administrative unit from harvested data",
+  "description": "Microservice that generates an LDES feed per administrative unit from harvested data",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lblod/harvesting-generation-ldes-service.git"
@@ -9,7 +9,7 @@
   "author": "nbittich",
   "license": "MIT",
   "dependencies": {
-    "@lblod/ldes-producer": "0.9.0-add-shape.111",
+    "@lblod/ldes-producer": "^0.9.0",
     "@lblod/mu-auth-sudo": "^0.6.1",
     "n3": "^1.17.0"
   },

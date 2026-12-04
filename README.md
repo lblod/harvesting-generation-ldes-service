@@ -3,13 +3,18 @@
 Publishes the harvested data as [LDES](https://semiceu.github.io/LinkedDataEventStreams/) feeds with
 [ldes-producer](https://github.com/lblod/ldes-producer). Runs as the `gen-ldes` task of a harvesting job.
 
-Each administrative unit gets two feeds:
+Each administrative unit gets one feed, `<BASE_URL><unit>`, with its zittingen, agendapunten, behandelingen,
+stemmingen, documents, besluiten and artikels. Only what hangs on a public agendapunt of a zitting with an orgaan is
+published.
 
-- `<BASE_URL><unit>/zittingen`: a zitting with its agendapunten, behandelingen, stemmingen and documents
-- `<BASE_URL><unit>/besluiten`: a besluit with its artikels, linked to its behandeling with `prov:wasGeneratedBy`
+Every resource is a member of its own. In the feed:
 
-Only public agendapunten are published. The members follow the shapes in `shapes/`, which the feeds point to with
-`tree:shape`.
+- a resource is only ever described by its version: `<version> dct:isVersionOf <resource> ; prov:generatedAtTime ...`,
+  and every version is a `tree:member` of the stream
+- a link always points to the original IRI of a resource, never to a version. Join on `dct:isVersionOf` to follow it
+
+A link can point to a resource that is not (yet) in the feed, e.g. a besluit published before its artikels, or a
+stemming that is not complete enough to be published.
 
 ## How it works
 
@@ -18,26 +23,25 @@ earlier in the harvester pipeline. When a `gen-ldes` task is scheduled:
 
 1. It takes the diff files of the job, written by the diff service: `new-insert-triples.ttl` and
    `to-remove-triples.ttl` (or their `.gz`).
-2. It takes the subjects in those files and builds the members from the triplestore (`SOURCE_GRAPH`), following the
-   feed file (`memberPattern` and `getNodes()`).
-3. It writes these members to the feed with ldes-producer, which versions each member and its nested resources.
-4. It uses `to-remove-triples.ttl` to add tombstones: a subject that loses the `rdfType` of a feed gets one in that
-   feed. Only the members get tombstones, not their nested resources. As a client you must now EITHER clean up the unlinked nested resources OR accept that such unlinked resources with information that is no longer correct exist in your triplestore.
+2. Every subject in those files that is a member (see the feed file) is published again: its properties are read from
+   the triplestore (`SOURCE_GRAPH`) and written to the feed with ldes-producer, which versions it.
+3. A subject that loses one of the `tombstoneTypes` in `to-remove-triples.ttl` gets a tombstone.
 
-## Feeds
+Blank nodes are never published.
 
-A feed is a file in `config/feeds`. Mount your own folder on `/config/feeds` to change or add one. A feed file has no
-imports and exports:
+## Feed
 
-- `shape`: the `tree:shape` of the feed
-- `rdfType`: the type of its members. When a member loses this type, a tombstone is added to the feed
+The feed is described in `config/feed.js`. Mount your own file on `/config/feed.js` to change it. It exports:
+
 - `prefixes` (optional): the prefixes of its queries
-- `memberPattern`: the triple patterns a member `?s` matches, e.g. `?s a besluit:Zitting .`
-- `getNodes()`: the resources in a member, the member itself first. Each is
-  `{ find, required, optional }`: how to find it from the member (by default the member itself), and its properties
+- `members`: the kinds of members, each `{ where, properties, objectFilters }`
+  - `where`: the SPARQL patterns a member `?s` matches, e.g. `?s a besluit:Zitting ; besluit:isGehoudenDoor [] .`
+  - `properties`: the properties of `?s` that are published
+  - `objectFilters` (optional): `{ property: pattern }`, the property is only published for the objects `?o` that
+    match the pattern
+- `tombstoneTypes` (optional): a subject that loses one of these types gets a tombstone
 
-A member is skipped when it misses a `required` property, a resource in it that misses one is left out. The service doesn't start when a feed file misses one of
-the exports.
+The service doesn't start when the feed file is not valid.
 
 ## Usage
 
@@ -49,7 +53,7 @@ harvest_gen_ldes:
   volumes:
     - ./data/files:/share
     - ./data/ldes:/data
-    - ./config/ldes-feeds:/config/feeds # optional
+    - ./config/ldes/feed.js:/config/feed.js # optional
 ```
 
 Environment variables, besides the [ldes-producer ones](https://github.com/lblod/ldes-producer#configuration):
@@ -58,11 +62,10 @@ Environment variables, besides the [ldes-producer ones](https://github.com/lblod
 - `DEFAULT_GRAPH` (`http://mu.semte.ch/graphs/harvesting`): the jobs and their files
 - `SOURCE_GRAPH` (`http://mu.semte.ch/graphs/public`): the published data
 - `BATCH_SIZE` (`10`)
-- `FEEDS_CONFIG_DIR` (`/usr/src/dist/config/feeds`): where the feed files are read from. Leave it as is and mount
-  them on `/config/feeds`, the template copies them there
+- `FEED_CONFIG_FILE` (`/config/feed.js`): the feed file
 
 ## Tests
 
 `npm test`
 
-A test is a file with the same name in `test/examples/new-insert` (the harvested data, loaded in an in-memory triplestore) and/or `test/examples/to-remove`, and the expected pages of all feeds in `test/examples/output`. Add it to `CASES` in `test/feeds.test.js`.
+A test is a file with the same name in `test/examples/new-insert` (the harvested data, loaded in an in-memory triplestore) and/or `test/examples/to-remove`, and the expected first page of the feed in `test/examples/output`. Add it to `CASES` in `test/feed.test.js`.

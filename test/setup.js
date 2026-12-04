@@ -4,7 +4,7 @@ import { join } from 'path';
 
 process.env.BASE_URL = 'http://example.org/ldes/';
 process.env.DATA_FOLDER = mkdtempSync(join(tmpdir(), 'ldes-'));
-process.env.FEEDS_CONFIG_DIR = join(process.cwd(), 'config/feeds');
+process.env.FEED_CONFIG_FILE = join(process.cwd(), 'config/feed.js');
 
 // no mu-javascript-template in the tests, and an in-memory triplestore
 jest.mock(

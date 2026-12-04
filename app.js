@@ -1,17 +1,13 @@
 import { app, errorHandler } from 'mu';
 
 import bodyParser from 'body-parser';
-import { ACCEPTED_CONTENT_TYPES, getNode } from '@lblod/ldes-producer';
 import { run } from './lib/pipeline-generating-ldes';
 import { Delta } from './lib/delta';
-import { config } from './lib/ldes';
 import { failBusyTasks } from './lib/task';
-import { loadFeeds } from './lib/feeds';
+import { loadFeed } from './lib/feed';
 import { STATUS_SCHEDULED } from './constants';
 
-// throws when a feed file is not valid, so the service doesn't start
-const feeds = await loadFeeds();
-console.log(`Loaded feeds: ${feeds.map(({ name }) => name).join(', ')}`);
+const feed = await loadFeed();
 
 await failBusyTasks();
 
@@ -41,7 +37,7 @@ app.post('/delta', async function (req, res, next) {
     }
     for (let entry of entries) {
       // NOTE: we don't wait as we do not want to keep hold off the connection.
-      run(entry, feeds);
+      run(entry, feed).catch((e) => console.error(e));
     }
     return res.status(200).send().end();
   } catch (e) {

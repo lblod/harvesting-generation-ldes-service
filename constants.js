@@ -46,6 +46,7 @@ export const DEFAULT_GRAPH =
   process.env.DEFAULT_GRAPH || 'http://mu.semte.ch/graphs/harvesting';
 export const SOURCE_GRAPH =
   process.env.SOURCE_GRAPH || 'http://mu.semte.ch/graphs/public';
-export const FEEDS_CONFIG_DIR = process.env.FEEDS_CONFIG_DIR || '/config/';
+export const FEED_CONFIG_FILE =
+  process.env.FEED_CONFIG_FILE || '/config/feed.js';
 
 export const BATCH_SIZE = parseInt(process.env.BATCH_SIZE || '10');
