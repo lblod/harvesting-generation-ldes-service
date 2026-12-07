@@ -1,5 +1,5 @@
 import { existsSync } from 'fs';
-import { readFile } from 'fs/promises';
+import { readFile, readdir } from 'fs/promises';
 import { TurtleDoc } from '@nbittich/tortank-wasm';
 import { load } from './triplestore';
 import { readDiffFile } from '../lib/graph';
@@ -8,16 +8,17 @@ import { generateFeed, addTombstones } from '../lib/pipeline-generating-ldes';
 
 // test/examples/new-insert/<case>.ttl  the harvested data, also in the triplestore
 // test/examples/to-remove/<case>.ttl   the removed triples
-// test/examples/output/<case>.ttl      the expected first page of the feed
+// test/examples/output/<case>.ttl      the expected first page of the feeds of bestuurseenheid/<case>(-*)
 const EXAMPLES = 'test/examples';
 const WELL_KNOWN_PREFIX = 'http://data.lblod.info/.well-known/genid#';
 
 const CASES = [
-  ['0001', 'every resource of a public zitting is a member of its own'],
-  ['0002', 'a non public agendapunt is left out, with what hangs on it'],
-  ['0003', 'a zitting without orgaan is not published, nor what hangs on it'],
-  ['0004', 'only the listed properties of complete resources are published'],
-  ['0005', 'a removed zitting becomes a tombstone'],
+  ['0001', 'every instance is a member of its own'],
+  ['0002', 'nothing is left out but the properties not in the shape'],
+  ['0003', 'an instance without a path to a bestuurseenheid is not published'],
+  ['0004', 'a besluit without behandeling is found through its orgaan'],
+  ['0005', 'a published instance that loses its type gets a tombstone'],
+  ['0006', 'the first path that can be followed decides the feed'],
 ];
 
 test.each(CASES)('%s: %s', async (name) => {
@@ -32,10 +33,10 @@ test.each(CASES)('%s: %s', async (name) => {
   load(existsSync(inserted) ? await readFile(inserted, 'utf-8') : '');
 
   const feed = await loadFeed();
-  await generateFeed(name, feed, subjects);
-  await addTombstones(name, feed, removedTypes);
+  await generateFeed(feed, subjects);
+  await addTombstones(feed, removedTypes);
 
-  const actual = parse(await readPage(name));
+  const actual = parse(await readPages(name));
   const expected = parse(
     await readFile(`${EXAMPLES}/output/${name}.ttl`, 'utf-8'),
   );
@@ -43,11 +44,16 @@ test.each(CASES)('%s: %s', async (name) => {
   expect(difference(expected, actual)).toBe('');
 });
 
-async function readPage(unit) {
-  const page = `${process.env.DATA_FOLDER}/${unit}/1.ttl`;
-  if (!existsSync(page)) return '';
-  const stream = `${process.env.BASE_URL}${unit}`;
-  return (await readFile(page, 'utf-8')).replaceAll('<./', `<${stream}/`);
+// the first page of the feed <name>, and of the feeds <name>-*
+async function readPages(name) {
+  let pages = '';
+  for (const feed of await readdir(process.env.DATA_FOLDER)) {
+    if (feed !== name && !feed.startsWith(`${name}-`)) continue;
+    const stream = `${process.env.BASE_URL}${feed}`;
+    const page = `${process.env.DATA_FOLDER}/${feed}/1.ttl`;
+    pages += (await readFile(page, 'utf-8')).replaceAll('<./', `<${stream}/`);
+  }
+  return pages;
 }
 
 function parse(ttl) {

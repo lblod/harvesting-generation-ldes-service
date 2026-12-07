@@ -3,18 +3,17 @@
 Publishes the harvested data as [LDES](https://semiceu.github.io/LinkedDataEventStreams/) feeds with
 [ldes-producer](https://github.com/lblod/ldes-producer). Runs as the `gen-ldes` task of a harvesting job.
 
-Each administrative unit gets one feed, `<BASE_URL><unit>`, with its zittingen, agendapunten, behandelingen,
-stemmingen, documents, besluiten and artikels. Only what hangs on a public agendapunt of a zitting with an orgaan is
-published.
+Each bestuurseenheid gets one feed, `<BASE_URL><name>`, where `<name>` is its `mu:uuid` (or the end of its IRI). It
+holds its zittingen, agendapunten, behandelingen, stemmingen, documents, besluiten and artikels.
 
-Every resource is a member of its own. In the feed:
+The feed holds what is in the triplestore (`SOURCE_GRAPH`) and nothing else: no filtering on completeness or
+publicity, only the properties outside of the shape are left out. In the feed:
 
-- a resource is only ever described by its version: `<version> dct:isVersionOf <resource> ; prov:generatedAtTime ...`,
-  and every version is a `tree:member` of the stream
-- a link always points to the original IRI of a resource, never to a version. Join on `dct:isVersionOf` to follow it
+- every instance is a member of its own, whatever its type, with a versioned IRI:
+  `<version> dct:isVersionOf <instance> ; prov:generatedAtTime ...`, and every version is a `tree:member`
+- a link always points to the canonical IRI of an instance, never to a version. Join on `dct:isVersionOf` to follow it
 
-A link can point to a resource that is not (yet) in the feed, e.g. a besluit published before its artikels, or a
-stemming that is not complete enough to be published.
+A link can point to an instance that is not (yet) in the feed, e.g. a besluit published before its artikels.
 
 ## How it works
 
@@ -23,22 +22,24 @@ earlier in the harvester pipeline. When a `gen-ldes` task is scheduled:
 
 1. It takes the diff files of the job, written by the diff service: `new-insert-triples.ttl` and
    `to-remove-triples.ttl` (or their `.gz`).
-2. Every subject in those files that is a member (see the feed file) is published again: its properties are read from
-   the triplestore (`SOURCE_GRAPH`) and written to the feed with ldes-producer, which versions it.
-3. A subject that loses one of the `tombstoneTypes` in `to-remove-triples.ttl` gets a tombstone.
+2. Every subject in those files that is an instance (see the feed file) is published again, on the feed of the
+   bestuurseenheid its path leads to. It is written with ldes-producer, which versions it.
+3. A subject that loses one of the `tombstoneTypes` in `to-remove-triples.ttl` gets a tombstone on every feed a
+   version of it is on (found in the pages on disk).
 
-Blank nodes are never published.
+Blank nodes are never published: they can't be linked to from another member.
 
 ## Feed
 
 The feed is described in `config/feed.js`. Mount your own file on `/config/feed.js` to change it. It exports:
 
 - `prefixes` (optional): the prefixes of its queries
-- `members`: the kinds of members, each `{ where, properties, objectFilters }`
-  - `where`: the SPARQL patterns a member `?s` matches, e.g. `?s a besluit:Zitting ; besluit:isGehoudenDoor [] .`
-  - `properties`: the properties of `?s` that are published
-  - `objectFilters` (optional): `{ property: pattern }`, the property is only published for the objects `?o` that
-    match the pattern
+- `members`: the kinds of instances, each `{ where, paths, properties }`
+  - `where`: what makes `?s` an instance, e.g. `?s a besluit:Zitting .`
+  - `paths`: property paths from `?s` to its `besluit:Bestuurseenheid`, most reliable first. The first one that can be
+    followed decides the feed(s), so a less reliable path never puts an instance on a second, wrong feed. An instance
+    without a path is not published
+  - `properties`: the properties of `?s` that are published, the ones of its shape
 - `tombstoneTypes` (optional): a subject that loses one of these types gets a tombstone
 
 The service doesn't start when the feed file is not valid.
@@ -68,4 +69,4 @@ Environment variables, besides the [ldes-producer ones](https://github.com/lblod
 
 `npm test`
 
-A test is a file with the same name in `test/examples/new-insert` (the harvested data, loaded in an in-memory triplestore) and/or `test/examples/to-remove`, and the expected first page of the feed in `test/examples/output`. Add it to `CASES` in `test/feed.test.js`.
+A test is a file with the same name in `test/examples/new-insert` (the harvested data, loaded in an in-memory triplestore) and/or `test/examples/to-remove`, and the expected first page of the feeds of `bestuurseenheid/<case>` (and `<case>-*`) in `test/examples/output`. Add it to `CASES` in `test/feed.test.js`.

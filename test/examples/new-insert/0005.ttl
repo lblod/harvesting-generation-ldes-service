@@ -1,0 +1,13 @@
+@prefix besluit: <http://data.vlaanderen.be/ns/besluit#> .
+@prefix mandaat: <http://data.vlaanderen.be/ns/mandaat#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix eli: <http://data.europa.eu/eli/ontology#> .
+@prefix ex: <http://ex.org/> .
+
+<http://ex.org/bestuurseenheid/0005> a besluit:Bestuurseenheid .
+<http://ex.org/orgaan/1> besluit:bestuurt <http://ex.org/bestuurseenheid/0005> .
+<http://ex.org/orgaan-in-tijd/1> mandaat:isTijdspecialisatieVan <http://ex.org/orgaan/1> .
+
+<http://ex.org/0005/zitting/1> a besluit:Zitting ;
+  besluit:isGehoudenDoor <http://ex.org/orgaan-in-tijd/1> .

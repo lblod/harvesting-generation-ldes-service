@@ -2,24 +2,22 @@
 
 ## Unreleased
 
-### LDES feed of the harvested data
+### LDES feed per bestuurseenheid
 
-One LDES feed per bestuur, `<BASE_URL><unit>`, with its zittingen, agendapunten, behandelingen, stemmingen, documents,
-besluiten and artikels.
-
-#### How it works
+One LDES feed per bestuurseenheid, `<BASE_URL><name>`, with its zittingen, agendapunten, behandelingen, stemmingen,
+documents, besluiten and artikels.
 
 - the feed is described in `config/feed.js` (can be mounted)
-- only what hangs on a public agendapunt of a zitting with an orgaan is published
-- every resource is a member of its own, versioned on its own (`dct:isVersionOf`). A link points to the original IRI
-  of a resource, never to a version, so two versions never share a subject and every version is a `tree:member`
-- a resource is published again when it changes, also when its parent didn't
-- a resource that loses its type gets a tombstone, like the tombstone-service does
+- the feed holds what is in the triplestore: no filtering on completeness or publicity, only the properties of the
+  shapes are kept
+- every instance is a member of its own, with a versioned IRI. A link points to the canonical IRI, never to a version
+- the feed of an instance is decided by a path to its `besluit:Bestuurseenheid`, the first of a list that can be
+  followed. An instance without such a path is not published
+- an instance that loses its type gets a tombstone on the feeds it was published on
 - blank nodes are never published
-- uses the released `@lblod/ldes-producer` 0.9.0, no changes to the library are needed
+- uses the released `@lblod/ldes-producer` 0.9.0
 
 #### What's left
 
-- update the shacl profile for the filter step (just a config change in the harvester)
-- add an enrichment step to fill in what publishers leave out (to run before the filter step)
-- data cleanup
+- keep track of the last page of a feed, so clients don't break when it is generated again
+- tombstones when a feed is generated again

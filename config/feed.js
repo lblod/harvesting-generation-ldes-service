@@ -1,14 +1,16 @@
-// The feed of a bestuur. Every resource below is a member of its own: it is versioned on its own, and links to other
-// resources point to their original IRI, never to a version.
+// The instances published on the feed of a bestuurseenheid. Every instance is a member of its own: it is versioned on
+// its own, and links to other instances point to their canonical IRI, never to a version.
 //
-// A member kind is:
-// - where: what ?s must match to be published
-// - properties: the properties of ?s that are published
-// - objectFilters (optional): a property listed here is only published for the objects ?o that match the pattern
+// An instance kind is:
+// - where: what makes ?s an instance (its type, or the target of its shape)
+// - paths: property paths from ?s to the besluit:Bestuurseenheid of its feed, most reliable first. The first path
+//   that can be followed decides the feed. An instance without a path to a bestuurseenheid is not published.
+// - properties: the properties that are published (the ones of its shape), as they are in the triplestore
 
 export const prefixes = `
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX besluit: <http://data.vlaanderen.be/ns/besluit#>
+PREFIX mandaat: <http://data.vlaanderen.be/ns/mandaat#>
 PREFIX eli: <http://data.europa.eu/eli/ontology#>
 PREFIX dct: <http://purl.org/dc/terms/>
 PREFIX prov: <http://www.w3.org/ns/prov#>
@@ -19,25 +21,22 @@ PREFIX dossier: <https://data.omgeving.vlaanderen.be/ns/dossier#>
 PREFIX adms: <http://www.w3.org/ns/adms#>
 `;
 
-// A zitting is published when it has its orgaan. Everything else is published when it hangs on a public agendapunt
-// of a published zitting.
-const zitting = (z) =>
-  `${z} a besluit:Zitting ; besluit:isGehoudenDoor [] ; prov:wasDerivedFrom [] .`;
-const publicAgendapunt = (a) =>
-  `${zitting('?zitting')} ?zitting besluit:behandelt ${a} . ${a} besluit:geplandOpenbaar true .`;
-const behandeling = (b) =>
-  `${publicAgendapunt('?agendapunt')} ${b} dct:subject ?agendapunt .`;
-const besluit = (b) =>
-  `${behandeling('?behandeling')} ${b} a besluit:Besluit ; prov:wasGeneratedBy ?behandeling ; prov:wasDerivedFrom [] .`;
+// from a bestuursorgaan (in tijd) to its bestuurseenheid
+const orgaan = 'mandaat:isTijdspecialisatieVan?/besluit:bestuurt';
+const zitting = `besluit:isGehoudenDoor/${orgaan}`;
+const agendapunt = `^besluit:behandelt/${zitting}`;
+const behandeling = `dct:subject/${agendapunt}`;
+const besluitViaBehandeling = `prov:wasGeneratedBy/${behandeling}`;
+const besluitViaOrgaan = `eli:passed_by/${orgaan}`;
 
 export const members = [
   {
-    // zitting
-    where: zitting('?s'),
+    // besluit:Zitting
+    where: '?s a besluit:Zitting .',
+    paths: [zitting],
     properties: [
       'rdf:type',
       'besluit:isGehoudenDoor',
-      'prov:wasDerivedFrom',
       'besluit:geplandeStart',
       'prov:startedAtTime',
       'prov:endedAtTime',
@@ -50,18 +49,16 @@ export const members = [
       'besluit:heeftBesluitenlijst',
       'besluit:heeftZittingsverslag',
       'mu:uuid',
+      'prov:wasDerivedFrom',
     ],
-    objectFilters: {
-      'besluit:behandelt': '?o besluit:geplandOpenbaar true .',
-    },
   },
   {
-    // agendapunt
-    where: `${publicAgendapunt('?s')} ?s dct:title [] ; prov:wasDerivedFrom [] .`,
+    // besluit:Agendapunt
+    where: '?s a besluit:Agendapunt .',
+    paths: [agendapunt],
     properties: [
       'rdf:type',
       'dct:title',
-      'prov:wasDerivedFrom',
       'dct:description',
       'besluit:geplandOpenbaar',
       '<http://data.vlaanderen.be/ns/besluit#Agendapunt.type>',
@@ -69,16 +66,17 @@ export const members = [
       'besluit:heeftOntwerpbesluit',
       'dct:references',
       'mu:uuid',
+      'prov:wasDerivedFrom',
     ],
   },
   {
-    // behandeling
-    where: `${behandeling('?s')} ?s besluit:openbaar [] ; prov:wasDerivedFrom [] .`,
+    // besluit:BehandelingVanAgendapunt
+    where: '?s a besluit:BehandelingVanAgendapunt .',
+    paths: [behandeling],
     properties: [
       'rdf:type',
       'dct:subject',
       'besluit:openbaar',
-      'prov:wasDerivedFrom',
       'besluit:gebeurtNa',
       'besluit:heeftAanwezige',
       'besluit:heeftVoorzitter',
@@ -86,17 +84,17 @@ export const members = [
       'besluit:heeftUittreksel',
       'besluit:heeftStemming',
       'mu:uuid',
+      'prov:wasDerivedFrom',
     ],
   },
   {
-    // stemming
-    where: `${behandeling('?behandeling')} ?behandeling besluit:heeftStemming ?s .
-      ?s besluit:onderwerp [] ; besluit:gevolg [] ; prov:wasDerivedFrom [] .`,
+    // besluit:Stemming
+    where: '?s a besluit:Stemming .',
+    paths: [`^besluit:heeftStemming/${behandeling}`],
     properties: [
       'rdf:type',
       'besluit:onderwerp',
       'besluit:gevolg',
-      'prov:wasDerivedFrom',
       'besluit:geheim',
       'besluit:aantalVoorstanders',
       'besluit:aantalTegenstanders',
@@ -107,13 +105,19 @@ export const members = [
       'besluit:heeftOnthouder',
       'besluit:heeftAanwezige',
       'mu:uuid',
+      'prov:wasDerivedFrom',
     ],
   },
   {
-    // notulen, besluitenlijst, zittingsverslag and uittreksels
-    where: `{ ${zitting('?zitting')}
-        ?zitting besluit:heeftNotulen|besluit:heeftBesluitenlijst|besluit:heeftZittingsverslag ?s }
-      UNION { ${behandeling('?behandeling')} ?behandeling besluit:heeftUittreksel ?s }`,
+    // https://data.lblod.info/shacl/ldes-zitting#DocumentShape
+    where: `[] prov:wasDerivedFrom|besluit:heeftNotulen|besluit:heeftBesluitenlijst|besluit:heeftZittingsverslag|besluit:heeftUittreksel ?s .`,
+    paths: [
+      `(^besluit:heeftNotulen|^besluit:heeftBesluitenlijst|^besluit:heeftZittingsverslag)/${zitting}`,
+      `^besluit:heeftUittreksel/${behandeling}`,
+      `^prov:wasDerivedFrom/${zitting}`,
+      `^prov:wasDerivedFrom/${besluitViaBehandeling}`,
+      `^prov:wasDerivedFrom/${besluitViaOrgaan}`,
+    ],
     properties: [
       'rdf:type',
       'dct:title',
@@ -127,52 +131,57 @@ export const members = [
     ],
   },
   {
-    // besluit
-    where: besluit('?s'),
+    // besluit:Besluit
+    where: '?s a besluit:Besluit .',
+    paths: [besluitViaBehandeling, besluitViaOrgaan],
     properties: [
       'rdf:type',
-      'prov:wasDerivedFrom',
       'eli:title',
       'eli:description',
-      'besluit:motivering',
       'prov:value',
+      'besluit:motivering',
       'eli:title_short',
       'eli:date_publication',
       'eli:first_date_entry_in_force',
       'eli:date_no_longer_in_force',
+      'eli:language',
       'eli:cites',
       'eli:corrects',
       'eli:consolidates',
       'eli:repeals',
       'eli:jurisdiction',
-      'eli:passed_by',
       'eli:changes',
       'eli:related_to',
       'eli:type_document',
       'prov:wasGeneratedBy',
+      'eli:passed_by',
       'sro:bekrachtigt',
       'dct:subject',
       'prov:atLocation',
       'eli:has_part',
-      'eli:language',
       'mu:uuid',
+      'prov:wasDerivedFrom',
     ],
   },
   {
-    // artikel
-    where: `${besluit('?besluit')} ?besluit eli:has_part ?s . ?s prov:value [] ; prov:wasDerivedFrom [] .`,
+    // https://data.lblod.info/shacl/ldes-besluit#ArtikelShape
+    where: '[] eli:has_part ?s .',
+    paths: [
+      `^eli:has_part/${besluitViaBehandeling}`,
+      `^eli:has_part/${besluitViaOrgaan}`,
+    ],
     properties: [
       'rdf:type',
       'prov:value',
-      'prov:wasDerivedFrom',
       'eli:number',
       'eli:language',
+      'prov:wasDerivedFrom',
       'mu:uuid',
     ],
   },
 ];
 
-// A resource that loses one of these types gets a tombstone
+// An instance whose type is removed gets a tombstone on the feeds it was published on
 export const tombstoneTypes = [
   'http://data.vlaanderen.be/ns/besluit#Zitting',
   'http://data.vlaanderen.be/ns/besluit#Agendapunt',
