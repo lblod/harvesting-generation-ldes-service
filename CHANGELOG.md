@@ -11,8 +11,8 @@ documents, besluiten and artikels.
 - the feed holds what is in the triplestore: no filtering on completeness or publicity, only the properties of the
   shapes are kept
 - every instance is a member of its own, with a versioned IRI. A link points to the canonical IRI, never to a version
-- the feed of an instance is decided by a path to its `besluit:Bestuurseenheid`, the first of a list that can be
-  followed. An instance without such a path is not published
+- a job publishes on the feed of its bestuurseenheid (`dct:subject`). An instance whose path leads to another
+  `besluit:Bestuurseenheid` (the first of a list that can be followed) is not published
 - an instance that loses its type gets a tombstone on the feeds it was published on
 - blank nodes are never published
 - uses the released `@lblod/ldes-producer` 0.9.0

@@ -22,5 +22,6 @@
   eli:title "Budget 2026" ;
   prov:wasGeneratedBy <http://ex.org/behandeling/1> ;
   eli:passed_by <http://ex.org/orgaan/2> .
+# held by the orgaan of 0006-b: not on the feed of 0006
 <http://ex.org/zitting/2> a besluit:Zitting ;
   besluit:isGehoudenDoor <http://ex.org/orgaan/2> .

@@ -5,8 +5,9 @@
 @prefix eli: <http://data.europa.eu/eli/ontology#> .
 @prefix ex: <http://ex.org/> .
 
-# the orgaan bestuurt something that is not a besluit:Bestuurseenheid
-<http://ex.org/orgaan/1> besluit:bestuurt <http://ex.org/bestuurseenheid/0003> .
+# the orgaan of the zitting bestuurt another bestuurseenheid than the one of the job
+<http://ex.org/bestuurseenheid/other> a besluit:Bestuurseenheid .
+<http://ex.org/orgaan/1> besluit:bestuurt <http://ex.org/bestuurseenheid/other> .
 <http://ex.org/orgaan-in-tijd/1> mandaat:isTijdspecialisatieVan <http://ex.org/orgaan/1> .
 
 <http://ex.org/zitting/1> a besluit:Zitting ;

@@ -3,8 +3,10 @@
 //
 // An instance kind is:
 // - where: what makes ?s an instance (its type, or the target of its shape)
-// - paths: property paths from ?s to the besluit:Bestuurseenheid of its feed, most reliable first. The first path
-//   that can be followed decides the feed. An instance without a path to a bestuurseenheid is not published.
+// - paths: property paths from ?s to its besluit:Bestuurseenheid, most reliable first. An instance is published on the
+//   feed of the bestuurseenheid of the job (its dct:subject). The first path that can be followed must lead there, so
+//   an instance that belongs to another bestuurseenheid is never published on this feed. When no path can be
+//   followed (the data doesn't link to a bestuurseenheid) the instance is published.
 // - properties: the properties that are published (the ones of its shape), as they are in the triplestore
 
 export const prefixes = `

@@ -8,17 +8,18 @@ import { generateFeed, addTombstones } from '../lib/pipeline-generating-ldes';
 
 // test/examples/new-insert/<case>.ttl  the harvested data, also in the triplestore
 // test/examples/to-remove/<case>.ttl   the removed triples
-// test/examples/output/<case>.ttl      the expected first page of the feeds of bestuurseenheid/<case>(-*)
+// test/examples/output/<case>.ttl      the expected first page of the feed of the job's bestuurseenheid/<case>
 const EXAMPLES = 'test/examples';
 const WELL_KNOWN_PREFIX = 'http://data.lblod.info/.well-known/genid#';
 
 const CASES = [
   ['0001', 'every instance is a member of its own'],
   ['0002', 'nothing is left out but the properties not in the shape'],
-  ['0003', 'an instance without a path to a bestuurseenheid is not published'],
+  ['0003', 'an instance of another bestuurseenheid is not published'],
   ['0004', 'a besluit without behandeling is found through its orgaan'],
   ['0005', 'a published instance that loses its type gets a tombstone'],
-  ['0006', 'the first path that can be followed decides the feed'],
+  ['0006', 'the first path that can be followed decides'],
+  ['0007', 'an instance without a path is published on the feed of the job'],
 ];
 
 test.each(CASES)('%s: %s', async (name) => {
@@ -33,7 +34,8 @@ test.each(CASES)('%s: %s', async (name) => {
   load(existsSync(inserted) ? await readFile(inserted, 'utf-8') : '');
 
   const feed = await loadFeed();
-  await generateFeed(feed, subjects);
+  const unit = `http://ex.org/bestuurseenheid/${name}`;
+  await generateFeed(feed, unit, subjects);
   await addTombstones(feed, removedTypes);
 
   const actual = parse(await readPages(name));
