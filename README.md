@@ -30,6 +30,13 @@ earlier in the harvester pipeline. When a `gen-ldes` task is scheduled:
 
 Blank nodes are never published: they can't be linked to from another member.
 
+### Last page
+
+After every write, the last page of the feed is kept in the triplestore (`DEFAULT_GRAPH`):
+`<stream> ext:ldesLastPage 42`. The feed itself can be generated again, but its clients are on that page, so it must
+keep existing. When the pages of a feed are gone (or fewer than recorded), the task fails instead of starting the feed
+again at page 1. Generating a feed again (a checkpoint) starts from the recorded page.
+
 ## Feed
 
 The feed is described in `config/feed.js`. Mount your own file on `/config/feed.js` to change it. It exports:

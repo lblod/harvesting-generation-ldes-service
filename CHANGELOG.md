@@ -15,9 +15,10 @@ documents, besluiten and artikels.
   `besluit:Bestuurseenheid` (the first of a list that can be followed) is not published
 - an instance that loses its type gets a tombstone on the feeds it was published on
 - blank nodes are never published
+- the last page of every feed is kept in the triplestore; a feed whose pages are gone is not restarted at page 1
 - uses the released `@lblod/ldes-producer` 0.9.0
 
 #### What's left
 
-- keep track of the last page of a feed, so clients don't break when it is generated again
+- generate a feed again (checkpoint) from its recorded last page
 - tombstones when a feed is generated again

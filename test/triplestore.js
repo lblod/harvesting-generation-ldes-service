@@ -21,7 +21,9 @@ export async function querySudo(query) {
   return { results: { bindings } };
 }
 
-export async function updateSudo() {}
+export async function updateSudo(query) {
+  store.update(query);
+}
 
 function toRow(result) {
   if (result.subject) {
