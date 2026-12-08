@@ -2,5 +2,5 @@
 
 <http://ex.org/0005/zitting/1> a besluit:Zitting ;
   besluit:isGehoudenDoor <http://ex.org/orgaan-in-tijd/1> .
-# never published, so no tombstone
+# never published, still gets a tombstone
 <http://ex.org/0005/zitting/2> a besluit:Zitting .

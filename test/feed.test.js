@@ -17,9 +17,9 @@ const CASES = [
   ['0002', 'nothing is left out but the properties not in the shape'],
   ['0003', 'an instance of another bestuurseenheid is not published'],
   ['0004', 'a besluit without behandeling is found through its orgaan'],
-  ['0005', 'a published instance that loses its type gets a tombstone'],
-  ['0006', 'the first path that can be followed decides'],
-  ['0007', 'an instance without a path is published on the feed of the job'],
+  ['0005', 'a removed instance gets a tombstone, published or not'],
+  ['0006', 'one path leading to the bestuurseenheid is enough'],
+  ['0007', 'an instance without a path is not published'],
 ];
 
 test.each(CASES)('%s: %s', async (name) => {
@@ -36,7 +36,7 @@ test.each(CASES)('%s: %s', async (name) => {
   const feed = await loadFeed();
   const unit = `http://ex.org/bestuurseenheid/${name}`;
   await generateFeed(feed, unit, subjects);
-  await addTombstones(feed, removedTypes);
+  await addTombstones(feed, unit, removedTypes);
 
   const actual = parse(await readPages(name));
   const expected = parse(

@@ -22,20 +22,13 @@ earlier in the harvester pipeline. When a `gen-ldes` task is scheduled:
 
 1. It takes the diff files of the job, written by the diff service: `new-insert-triples.ttl` and
    `to-remove-triples.ttl` (or their `.gz`).
-2. Every subject in those files that is an instance (see the feed file) is published again on the feed of the job's
-   bestuurseenheid, unless its path leads to another bestuurseenheid. It is written with ldes-producer, which versions
-   it.
-3. A subject that loses one of the `tombstoneTypes` in `to-remove-triples.ttl` gets a tombstone on every feed a
-   version of it is on (found in the pages on disk).
+2. Every subject in those files that is an instance (see the feed file) and has a path to the job's bestuurseenheid
+   is published again on the feed of that bestuurseenheid. It is written with ldes-producer, which versions it.
+3. A subject that loses one of the `tombstoneTypes` in `to-remove-triples.ttl` gets a tombstone on the feed of the
+   job's bestuurseenheid, whether a version of it was published or not: clients ignore a tombstone of something they
+   don't have.
 
-Blank nodes are never published: they can't be linked to from another member.
-
-### Last page
-
-After every write, the last page of the feed is kept in the triplestore (`DEFAULT_GRAPH`):
-`<stream> ext:ldesLastPage 42`. The feed itself can be generated again, but its clients are on that page, so it must
-keep existing. When the pages of a feed are gone (or fewer than recorded), the task fails instead of starting the feed
-again at page 1. Generating a feed again (a checkpoint) starts from the recorded page.
+Blank nodes are never published: they can't be linked to from another member, and LDES clients can't handle them.
 
 ## Feed
 
@@ -44,9 +37,9 @@ The feed is described in `config/feed.js`. Mount your own file on `/config/feed.
 - `prefixes` (optional): the prefixes of its queries
 - `members`: the kinds of instances, each `{ where, paths, properties }`
   - `where`: what makes `?s` an instance, e.g. `?s a besluit:Zitting .`
-  - `paths`: property paths from `?s` to its `besluit:Bestuurseenheid`, most reliable first. The first one that can be
-    followed must lead to the job's bestuurseenheid, so an instance of another bestuurseenheid is never published on
-    this feed. When no path can be followed (the data doesn't link to a bestuurseenheid), the instance is published
+  - `paths`: property paths from `?s` to its `besluit:Bestuurseenheid`. An instance is published when one of them
+    leads to the job's bestuurseenheid. The links from a bestuursorgaan to its bestuurseenheid come from the
+    Organisatieportaal and mandatendatabank consumers of the harvester
   - `properties`: the properties of `?s` that are published, the ones of its shape
 - `tombstoneTypes` (optional): a subject that loses one of these types gets a tombstone
 

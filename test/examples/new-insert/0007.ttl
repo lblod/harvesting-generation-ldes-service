@@ -5,7 +5,7 @@
 @prefix eli: <http://data.europa.eu/eli/ontology#> .
 @prefix ex: <http://ex.org/> .
 
-# nothing links the orgaan to a bestuurseenheid
+# nothing links the orgaan to a bestuurseenheid: nothing is published
 <http://ex.org/zitting/1> a besluit:Zitting ;
   besluit:isGehoudenDoor <http://ex.org/orgaan-in-tijd/1> ;
   besluit:behandelt <http://ex.org/agendapunt/1> .

@@ -1,5 +1,5 @@
 {
-  "name": "ldes-generation-service",
+  "name": "harvesting-generation-ldes-service",
   "version": "0.1.0",
   "description": "Microservice that generates an LDES feed per administrative unit from harvested data",
   "repository": {

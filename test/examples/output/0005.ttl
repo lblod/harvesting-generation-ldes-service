@@ -12,13 +12,17 @@
   tree:view <http://example.org/ldes/0005/1> ;
   ldes:timestampPath prov:generatedAtTime ;
   ldes:versionOfPath dct:isVersionOf ;
-  tree:member v:1, v:2 .
+  tree:member v:1, v:2, v:3 .
 <http://example.org/ldes/0005/1> a tree:Node .
 v:1 dct:isVersionOf <http://ex.org/0005/zitting/1> ;
   prov:generatedAtTime "2026-01-01T00:00:00.000Z"^^xsd:dateTime ;
   a besluit:Zitting ;
   besluit:isGehoudenDoor <http://ex.org/orgaan-in-tijd/1> .
 v:2 dct:isVersionOf <http://ex.org/0005/zitting/1> ;
+  prov:generatedAtTime "2026-01-01T00:00:00.000Z"^^xsd:dateTime ;
+  a as:Tombstone ;
+  as:formerType besluit:Zitting .
+v:3 dct:isVersionOf <http://ex.org/0005/zitting/2> ;
   prov:generatedAtTime "2026-01-01T00:00:00.000Z"^^xsd:dateTime ;
   a as:Tombstone ;
   as:formerType besluit:Zitting .
