@@ -6,17 +6,24 @@ const RDF_LANG_STRING = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#langString';
 
 let store = new Store();
 
-export function load(ttl) {
+// a graph that isn't SOURCE_GRAPH
+const OTHER_GRAPH = 'http://ex.org/graphs/other';
+
+export function load(ttl, other = '') {
   store = new Store();
   store.load(ttl, {
     format: 'text/turtle',
     to_graph_name: namedNode(SOURCE_GRAPH),
   });
+  store.load(other, {
+    format: 'text/turtle',
+    to_graph_name: namedNode(OTHER_GRAPH),
+  });
 }
 
 export async function querySudo(query) {
   const bindings = store
-    .query(query)
+    .query(query, { use_default_graph_as_union: true })
     .map((result) => toBindings(toRow(result)));
   return { results: { bindings } };
 }

@@ -38,8 +38,7 @@ The feed is described in `config/feed.js`. Mount your own file on `/config/feed.
 - `members`: the kinds of instances, each `{ where, paths, properties }`
   - `where`: what makes `?s` an instance, e.g. `?s a besluit:Zitting .`
   - `paths`: property paths from `?s` to its `besluit:Bestuurseenheid`. An instance is published when one of them
-    leads to the job's bestuurseenheid. The links from a bestuursorgaan to its bestuurseenheid come from the
-    Organisatieportaal and mandatendatabank consumers of the harvester
+    leads to the job's bestuurseenheid. The instance must be in `SOURCE_GRAPH`, its path can run through any graph
   - `properties`: the properties of `?s` that are published, the ones of its shape
 - `tombstoneTypes` (optional): a subject that loses one of these types gets a tombstone
 
