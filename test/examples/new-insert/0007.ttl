@@ -1,0 +1,13 @@
+@prefix besluit: <http://data.vlaanderen.be/ns/besluit#> .
+@prefix mandaat: <http://data.vlaanderen.be/ns/mandaat#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix eli: <http://data.europa.eu/eli/ontology#> .
+@prefix ex: <http://ex.org/> .
+
+# nothing links the orgaan to a bestuurseenheid: nothing is published
+<http://ex.org/zitting/1> a besluit:Zitting ;
+  besluit:isGehoudenDoor <http://ex.org/orgaan-in-tijd/1> ;
+  besluit:behandelt <http://ex.org/agendapunt/1> .
+<http://ex.org/agendapunt/1> a besluit:Agendapunt ;
+  dct:title "Budget"@nl .
