@@ -30,6 +30,54 @@ earlier in the harvester pipeline. When a `gen-ldes` task is scheduled:
 
 Blank nodes are never published: they can't be linked to from another member, and LDES clients can't handle them.
 
+## Purging the history of a feed (checkpoint)
+
+When something was published that should have stayed private, an admin can purge the history of the feed of a
+bestuurseenheid. It does what LMB does by hand (option B of "What to do in case inadvertently published data"), with
+a checkpoint as [ldes-delta-pusher](https://github.com/redpencilio/ldes-delta-pusher-service) writes it: its
+checkpoint functions are ported in `lib/checkpoint.js`. Fix the data
+or the feed file first, so the checkpoint doesn't publish it again. This doesn't undo anything that clients did with
+what they already read.
+
+It is a task with operation `http://lblod.data.gift/id/jobs/concept/TaskOperation/ldes-checkpoint`, of a job with
+the bestuurseenheid as its `dct:subject`, like a `gen-ldes` task. In the job-controller config of the app, e.g.:
+
+```json
+"http://lblod.data.gift/id/jobs/concept/JobOperation/ldes-checkpoint": {
+  "tasksConfiguration": [
+    {
+      "currentOperation": null,
+      "nextOperation": "http://lblod.data.gift/id/jobs/concept/TaskOperation/ldes-checkpoint",
+      "nextIndex": "0"
+    }
+  ]
+}
+```
+
+With page L the last page of the feed (e.g. 42):
+
+1. The feed is paused: nothing is written to any feed until the task is done. `gen-ldes` tasks wait.
+2. The checkpoint is written to `<DATA_FOLDER>/<name>/checkpoints/<checkpoint>/1.ttl`, `2.ttl`, ..., with the time as
+   its name (e.g. `2025-04-21T14-41-00`): a version of every instance of the bestuurseenheid in the triplestore. Its
+   last page points to page L.
+3. `<name>/checkpoints.ttl` lists only this checkpoint.
+4. Page L loses its members. Page 1 has no members and points to the first page of the checkpoint.
+5. Pages 2 to L-1 and the earlier checkpoints of the feed are removed.
+
+A feed with only a page 1, or none, gets an empty page 1 and a page 2 first, as ldes-delta-pusher starts a feed.
+
+A client that reads the feed from page 1 reads the checkpoint and goes on with page L. A client that was at page L goes
+on there. A client that was further behind finds its page gone: it has to start again from page 1.
+
+The pages of the checkpoints don't count when ldes-producer looks for the last page of the feed, as ldes-delta-pusher
+skips `checkpoints/`.
+
+When the task fails before step 4, the checkpoint is removed and the feed is as it was. Only one checkpoint of a feed
+is written at a time.
+
+Instances that are on the purged pages but not in the checkpoint get no tombstone, as in LMB: clients that read them
+keep them.
+
 ## Feed
 
 The feed is described in `config/feed.js`. Mount your own file on `/config/feed.js` to change it. It exports:
@@ -64,9 +112,14 @@ Environment variables, besides the [ldes-producer ones](https://github.com/lblod
 - `SOURCE_GRAPH` (`http://mu.semte.ch/graphs/public`): the published data
 - `BATCH_SIZE` (`10`)
 - `FEED_CONFIG_FILE` (`/config/feed.js`): the feed file
+- `MAX_PAGE_SIZE_BYTES` (`10000000`): the size of a page of a checkpoint, as in ldes-delta-pusher
+- `CHECKPOINT_QUERY_LIMIT` (`1000`): the instances of a bestuurseenheid are looked up this many at a time when a
+  checkpoint is written
 
 ## Tests
 
 `npm test`
 
 A test is a file with the same name in `test/examples/new-insert` (the harvested data, loaded in an in-memory triplestore) and/or `test/examples/to-remove`, and the expected first page of the feeds of `bestuurseenheid/<case>` (and `<case>-*`) in `test/examples/output`. Add it to `CASES` in `test/feed.test.js`.
+
+`test/checkpoint.test.js` follows a feed from page 1 (or from page C) the way a client does, after a checkpoint.
