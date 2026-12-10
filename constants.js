@@ -1,5 +1,9 @@
 export const TASK_GENERATING_LDES =
   'http://lblod.data.gift/id/jobs/concept/TaskOperation/gen-ldes';
+// clears the history of the feed of the job's bestuurseenheid and restarts it from a checkpoint
+export const TASK_CHECKPOINT_LDES =
+  'http://lblod.data.gift/id/jobs/concept/TaskOperation/ldes-checkpoint';
+export const TASK_OPERATIONS = [TASK_GENERATING_LDES, TASK_CHECKPOINT_LDES];
 
 export const STATUS_BUSY =
   'http://redpencil.data.gift/id/concept/JobStatus/busy';
@@ -39,6 +43,10 @@ export const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 export const AS_TOMBSTONE = 'https://www.w3.org/ns/activitystreams#Tombstone';
 export const AS_FORMER_TYPE =
   'https://www.w3.org/ns/activitystreams#formerType';
+export const TREE_MEMBER = 'https://w3id.org/tree#member';
+export const TREE_RELATION = 'https://w3id.org/tree#relation';
+export const TREE_NODE = 'https://w3id.org/tree#node';
+export const DCT_IS_VERSION_OF = 'http://purl.org/dc/terms/isVersionOf';
 
 export const HIGH_LOAD_DATABASE_ENDPOINT =
   process.env.HIGH_LOAD_DATABASE_ENDPOINT || 'http://database:8890/sparql';
@@ -50,3 +58,13 @@ export const FEED_CONFIG_FILE =
   process.env.FEED_CONFIG_FILE || '/config/feed.js';
 
 export const BATCH_SIZE = parseInt(process.env.BATCH_SIZE || '10');
+
+// as in ldes-delta-pusher: the checkpoints of a feed are in <DATA_FOLDER>/<name>/checkpoints/<checkpoint>/, and listed
+// in <DATA_FOLDER>/<name>/checkpoints.ttl
+export const CHECKPOINTS_FOLDER = 'checkpoints';
+export const EXT_LDES_CHECKPOINT =
+  'http://mu.semte.ch/vocabularies/ext/ldesCheckpoint';
+// the instances of a bestuurseenheid are looked up this many at a time when a checkpoint is written
+export const CHECKPOINT_QUERY_LIMIT = parseInt(
+  process.env.CHECKPOINT_QUERY_LIMIT || '1000',
+);

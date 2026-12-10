@@ -4,6 +4,8 @@ import { join } from 'path';
 
 process.env.BASE_URL = 'http://example.org/ldes/';
 process.env.DATA_FOLDER = mkdtempSync(join(tmpdir(), 'ldes-'));
+// small checkpoint pages, so a checkpoint has more than one
+process.env.MAX_PAGE_SIZE_BYTES = '1500';
 process.env.FEED_CONFIG_FILE = join(process.cwd(), 'config/feed.js');
 
 // no mu-javascript-template in the tests, and an in-memory triplestore

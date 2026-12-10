@@ -1,13 +1,22 @@
 import { app, errorHandler } from 'mu';
 
 import bodyParser from 'body-parser';
-import { run } from './lib/pipeline-generating-ldes';
+import { run as generate } from './lib/pipeline-generating-ldes';
+import { run as checkpoint } from './lib/pipeline-checkpoint-ldes';
 import { Delta } from './lib/delta';
-import { failBusyTasks } from './lib/task';
+import { failBusyTasks, loadTask } from './lib/task';
 import { loadFeed } from './lib/feed';
-import { STATUS_SCHEDULED } from './constants';
+import { STATUS_SCHEDULED, TASK_CHECKPOINT_LDES } from './constants';
 
 const feed = await loadFeed();
+
+async function runTask(taskUri) {
+  const task = await loadTask(taskUri);
+  if (!task) return;
+  const pipeline =
+    task.operation === TASK_CHECKPOINT_LDES ? checkpoint : generate;
+  await pipeline(task, feed);
+}
 
 await failBusyTasks();
 
@@ -37,7 +46,7 @@ app.post('/delta', async function (req, res, next) {
     }
     for (let entry of entries) {
       // NOTE: we don't wait as we do not want to keep hold off the connection.
-      run(entry, feed).catch((e) => console.error(e));
+      runTask(entry).catch((e) => console.error(e));
     }
     return res.status(200).send().end();
   } catch (e) {
