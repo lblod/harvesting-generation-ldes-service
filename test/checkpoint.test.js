@@ -193,14 +193,23 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
   await remove('cp1', ex('agendapunt-cp1-5'));
   const feedDir = path.join(DATA, 'cp1');
   const before = await pages(feedDir);
-  const lastPage = parseInt(before.at(-1));
-  expect(lastPage).toBeGreaterThan(3);
+  const cutPage = parseInt(before.at(-1));
+  expect(cutPage).toBeGreaterThan(3);
+  const lastPage = cutPage + 1;
 
   const result = await checkpoint('cp1');
-  expect(result).toEqual({ checkpoint: '2026-01-01T00-00-00', lastPage });
+  expect(result).toEqual({
+    checkpoint: '2026-01-01T00-00-00',
+    cutPage,
+    lastPage,
+  });
 
-  // pages 2 to L-1 are gone, page L is still the last page
-  expect(await pages(feedDir)).toEqual(['1.ttl', `${lastPage}.ttl`]);
+  // pages 2 to 41 are gone, 42 is kept, 43 is the new last page
+  expect(await pages(feedDir)).toEqual([
+    '1.ttl',
+    `${cutPage}.ttl`,
+    `${lastPage}.ttl`,
+  ]);
   const checkpointDir = path.join(feedDir, 'checkpoints', result.checkpoint);
   expect(await readdir(path.join(feedDir, 'checkpoints'))).toEqual([
     result.checkpoint,
@@ -225,14 +234,16 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
     ],
   ]);
 
-  // pages 1 and L have no members, page 1 points to the checkpoint
-  const page1 = await parsePage(path.join(feedDir, '1.ttl'));
-  expect(members(page1)).toEqual([]);
-  expect(
-    page1
-      .filter((q) => q.predicate.value === `${TREE}node`)
-      .map((q) => new URL(q.object.value).pathname),
-  ).toEqual([path.join(checkpointDir, '1')]);
+  // pages 1 and 42 have no members and only point to the first page of the checkpoint, 43 is empty
+  for (const page of ['1.ttl', `${cutPage}.ttl`]) {
+    const quads = await parsePage(path.join(feedDir, page));
+    expect(members(quads)).toEqual([]);
+    expect(
+      quads
+        .filter((q) => q.predicate.value === `${TREE}node`)
+        .map((q) => new URL(q.object.value).pathname),
+    ).toEqual([path.join(checkpointDir, '1')]);
+  }
   expect(
     members(await parsePage(path.join(feedDir, `${lastPage}.ttl`))),
   ).toEqual([]);
@@ -262,15 +273,32 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
   expect(fromStart.state.get(ex('zitting-cp1')).get(BEHANDELT)).not.toContain(
     ex('geheim'),
   );
-  expect(fromStart.tombstones.size).toBe(0);
+  // the instances that were on the feed but are not in the triplestore anymore get a tombstone in the checkpoint
+  expect(fromStart.tombstones).toEqual(
+    new Map([
+      [ex('agendapunt-cp1-5'), [AGENDAPUNT]],
+      [ex('geheim'), [AGENDAPUNT]],
+    ]),
+  );
 
-  // the pages of the checkpoint don't count as pages of the feed: new members go to page L
+  // a client that was at page 42 reads it again, then the checkpoint with the tombstones, then 43
+  const fromCut = await follow(path.join(feedDir, `${cutPage}.ttl`));
+  expect(fromCut.read.at(-1)).toBe(`cp1/${lastPage}.ttl`);
+  expect([...fromCut.tombstones.keys()].sort()).toEqual(
+    [ex('agendapunt-cp1-5'), ex('geheim')].sort(),
+  );
+
+  // the pages of the checkpoint don't count as pages of the feed: new members go to page 43
   expect(config.cache.getLastPage(feedFolder('cp1'), true)).toBe(lastPage);
   await publish('cp1', [ex('agendapunt-cp1-2')]);
   expect(
     members(await parsePage(path.join(feedDir, `${lastPage}.ttl`))),
   ).toHaveLength(1);
-  expect(await pages(feedDir)).toEqual(['1.ttl', `${lastPage}.ttl`]);
+  expect(await pages(feedDir)).toEqual([
+    '1.ttl',
+    `${cutPage}.ttl`,
+    `${lastPage}.ttl`,
+  ]);
 });
 
 test('the feed is paused while the checkpoint is written', async () => {
@@ -291,10 +319,10 @@ test('the feed is paused while the checkpoint is written', async () => {
     publish('cp2', [ex('agendapunt-cp2-4')]),
     publish('cp2', [ex('agendapunt-cp2-1')]),
   ]);
-  expect(result.lastPage).toBe(2);
+  expect(result).toMatchObject({ cutPage: 2, lastPage: 3 });
 
-  // the members written meanwhile come after the purge, on the last page
-  expect(members(await parsePage(path.join(feedDir, '2.ttl')))).toHaveLength(2);
+  // the members written meanwhile come after the purge, on the new last page
+  expect(members(await parsePage(path.join(feedDir, '3.ttl')))).toHaveLength(2);
   const fromStart = await follow(path.join(feedDir, '1.ttl'));
   expect(Object.keys(titles(fromStart.state)).sort()).toEqual(
     [1, 2, 3, 4].map((i) => ex(`agendapunt-cp2-${i}`)),
@@ -314,12 +342,14 @@ test('a second checkpoint removes the first one', async () => {
   const second = await checkpoint('cp3');
 
   expect(second.checkpoint).not.toBe(first.checkpoint);
-  expect(second.lastPage).toBe(first.lastPage);
+  expect(second.cutPage).toBe(first.lastPage);
+  expect(second.lastPage).toBe(first.lastPage + 1);
   expect(await readdir(path.join(DATA, 'cp3', 'checkpoints'))).toEqual([
     second.checkpoint,
   ]);
   expect(await pages(path.join(DATA, 'cp3'))).toEqual([
     '1.ttl',
+    `${second.cutPage}.ttl`,
     `${second.lastPage}.ttl`,
   ]);
 
@@ -334,8 +364,12 @@ test('a second checkpoint removes the first one', async () => {
 test('a feed without pages gets an empty page 1 and a last page, as ldes-delta-pusher starts a feed', async () => {
   load(data('cp4', 5));
   const result = await checkpoint('cp4');
-  expect(result.lastPage).toBe(2);
-  expect(await pages(path.join(DATA, 'cp4'))).toEqual(['1.ttl', '2.ttl']);
+  expect(result).toMatchObject({ cutPage: 2, lastPage: 3 });
+  expect(await pages(path.join(DATA, 'cp4'))).toEqual([
+    '1.ttl',
+    '2.ttl',
+    '3.ttl',
+  ]);
   const { state, read } = await follow(path.join(DATA, 'cp4', '1.ttl'));
   const checkpointPages = await pages(
     path.join(DATA, 'cp4', 'checkpoints', result.checkpoint),
@@ -344,12 +378,12 @@ test('a feed without pages gets an empty page 1 and a last page, as ldes-delta-p
   expect(read).toEqual([
     'cp4/1.ttl',
     ...checkpointPages.map((p) => `cp4/checkpoints/${result.checkpoint}/${p}`),
-    'cp4/2.ttl',
+    'cp4/3.ttl',
   ]);
   expect(state.size).toBe(6);
 
   // the checkpoint has more pages than the feed: they don't count as pages of the feed
-  expect(config.cache.getLastPage(feedFolder('cp4'), true)).toBe(2);
+  expect(config.cache.getLastPage(feedFolder('cp4'), true)).toBe(3);
 });
 
 test('only one checkpoint of a feed at a time', async () => {
@@ -371,7 +405,7 @@ test('a checkpoint only has the instances of its bestuurseenheid', async () => {
   jest.setSystemTime(new Date('2026-01-01T00:00:02.000Z'));
   const result = await checkpoint('cp6');
   const { state } = await follow(path.join(DATA, 'cp6', '1.ttl'));
-  expect(result.lastPage).toBe(2);
+  expect(result).toMatchObject({ cutPage: 2, lastPage: 3 });
   expect([...state.keys()].sort()).toEqual(
     [ex('agendapunt-cp6-1'), ex('agendapunt-cp6-2'), ex('zitting-cp6')].sort(),
   );
