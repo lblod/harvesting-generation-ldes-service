@@ -57,32 +57,32 @@ the bestuurseenheid as its `dct:subject`, like a `gen-ldes` task. In the job-con
 }
 ```
 
-With page L the last page of the feed (e.g. 42):
+With page 42 the last page of the feed:
 
 1. The feed is paused: nothing is written to any feed until the task is done. `gen-ldes` tasks wait.
-2. The checkpoint is written to `<DATA_FOLDER>/<name>/checkpoints/<checkpoint>/1.ttl`, `2.ttl`, ..., with the time as
+2. Page 42 is closed with a link to a new, empty page 43. New data goes to 43.
+3. The checkpoint is written to `<DATA_FOLDER>/<name>/checkpoints/<checkpoint>/1.ttl`, `2.ttl`, ..., with the time as
    its name (e.g. `2025-04-21T14-41-00`), as ldes-delta-pusher does: every instance of a kind in `config/feed.js` of
    which a path leads to the bestuurseenheid gets a versioned uri in the graph
    `http://mu.semte.ch/graphs/ldes-initializer` (`generateVersionedUris`), then the instances of each kind are written
-   with the properties of the kind, `INITIAL_STATE_LIMIT` at a time (`writeInitialStateForStreamAndType`). Its last
-   page points to page L.
-3. `<name>/checkpoints.ttl` lists only this checkpoint.
-4. Page L loses its members. Page 1 has no members and points to the first page of the checkpoint.
-5. Pages 2 to L-1 and the earlier checkpoints of the feed are removed.
+   with the properties of the kind, `INITIAL_STATE_LIMIT` at a time (`writeInitialStateForStreamAndType`).
+4. Every instance on the pages that are purged (1 to 42 and the earlier checkpoints) that is not in the checkpoint (not
+   in the triplestore anymore) gets a tombstone in the checkpoint, with its types as `as:formerType`.
+5. The last page of the checkpoint points to page 43. `<name>/checkpoints.ttl` lists only this checkpoint.
+6. Pages 1 and 42 lose their members and only point to the first page of the checkpoint. Pages 2 to 41 and the earlier
+   checkpoints of the feed are removed.
 
 A feed with only a page 1, or none, gets an empty page 1 and a page 2 first, as ldes-delta-pusher starts a feed.
 
-A client that reads the feed from page 1 reads the checkpoint and goes on with page L. A client that was at page L goes
-on there. A client that was further behind finds its page gone: it has to start again from page 1.
+A client that reads the feed from page 1 reads the checkpoint and goes on with page 43. A client that was at page 42
+reads it again, reads the checkpoint (the instances it has already, and the tombstones) and goes on with page 43. A
+client that was further behind finds its page gone: it has to start again from page 1.
 
 The pages of the checkpoints don't count when ldes-producer looks for the last page of the feed, as ldes-delta-pusher
 skips `checkpoints/`.
 
-When the task fails before step 4, the checkpoint is removed and the feed is as it was. Only one checkpoint of a feed
-is written at a time.
-
-Instances that are on the purged pages but not in the triplestore anymore get no tombstone, as in LMB: clients that read
-them keep them.
+When the task fails before step 6, the checkpoint is removed and the feed is valid: page 42 links to page 43. Only one
+checkpoint of a feed is written at a time.
 
 ## Feed
 
