@@ -14,6 +14,8 @@ jest.mock(
   () => ({
     sparqlEscapeUri: (uri) => `<${uri}>`,
     sparqlEscapeString: (value) => JSON.stringify(value),
+    sparqlEscapeDateTime: (value) =>
+      `"${value}"^^<http://www.w3.org/2001/XMLSchema#dateTime>`,
   }),
   { virtual: true },
 );
