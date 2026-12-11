@@ -64,7 +64,3 @@ export const BATCH_SIZE = parseInt(process.env.BATCH_SIZE || '10');
 export const CHECKPOINTS_FOLDER = 'checkpoints';
 export const EXT_LDES_CHECKPOINT =
   'http://mu.semte.ch/vocabularies/ext/ldesCheckpoint';
-// the instances of a bestuurseenheid are looked up this many at a time when a checkpoint is written
-export const CHECKPOINT_QUERY_LIMIT = parseInt(
-  process.env.CHECKPOINT_QUERY_LIMIT || '1000',
-);

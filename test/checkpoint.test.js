@@ -4,7 +4,7 @@ import path from 'path';
 import { Parser } from 'n3';
 import { load, updateSudo } from './triplestore';
 import { loadFeed } from '../lib/feed';
-import { generateFeed } from '../lib/pipeline-generating-ldes';
+import { generateFeed, addTombstones } from '../lib/pipeline-generating-ldes';
 import { writeCheckpoint } from '../lib/checkpoint';
 import { config, feedFolder } from '../lib/ldes';
 import { SOURCE_GRAPH } from '../constants';
@@ -64,8 +64,28 @@ async function publish(name, subjects) {
 }
 
 function checkpoint(name) {
-  return writeCheckpoint(feed, ex(`bestuurseenheid/${name}`), name);
+  return writeCheckpoint(name);
 }
+
+// the instance is removed from the triplestore and gets a tombstone on the feed, as a harvesting job does
+async function remove(name, subject) {
+  await updateSudo(
+    `DELETE WHERE { GRAPH <${SOURCE_GRAPH}> { <${subject}> ?p ?o } }`,
+  );
+  await addTombstones(feed, ex(`bestuurseenheid/${name}`), [
+    { subject, rdfType: AGENDAPUNT },
+  ]);
+}
+
+async function retitle(name, subject, from, to) {
+  await updateSudo(`
+    DELETE DATA { GRAPH <${SOURCE_GRAPH}> { <${subject}> <${TITLE}> "${from}" } } ;
+    INSERT DATA { GRAPH <${SOURCE_GRAPH}> { <${subject}> <${TITLE}> "${to}" } }`);
+  await publish(name, [subject]);
+}
+
+const members = (quads) =>
+  quads.filter((q) => q.predicate.value === `${TREE}member`);
 
 // the pages in the folder, without the pages of its checkpoints
 async function pages(folder) {
@@ -148,33 +168,32 @@ function titles(state) {
   );
 }
 
-test('the history of the feed is purged as LMB does', async () => {
+test('the history of the feed is purged as LMB does, from the stream', async () => {
   load(
     data('cp1', 5) +
       `ex:zitting-cp1 besluit:behandelt ex:geheim .
     ex:geheim a besluit:Agendapunt ; dct:title "GEHEIM" .`,
   );
-  const all = [
+  await publish('cp1', [
     ex('zitting-cp1'),
     ex('geheim'),
     ...[1, 2, 3, 4, 5].map((i) => ex(`agendapunt-cp1-${i}`)),
-  ];
-  await publish('cp1', all);
+  ]);
+  // the leak is fixed on the feed: a new version without it, and a tombstone
+  await retitle('cp1', ex('geheim'), 'GEHEIM', 'Openbaar');
+  await remove('cp1', ex('agendapunt-cp1-5'));
   const feedDir = path.join(DATA, 'cp1');
-  expect(await pages(feedDir)).toEqual(['1.ttl', '2.ttl', '3.ttl', '4.ttl']);
-  // the leak is fixed in the triplestore
-  await updateSudo(
-    `DELETE WHERE { GRAPH <${SOURCE_GRAPH}> { <${ex('geheim')}> ?p ?o } }`,
-  );
-  await updateSudo(
-    `DELETE WHERE { GRAPH <${SOURCE_GRAPH}> { ?s <${BEHANDELT}> <${ex('geheim')}> } }`,
-  );
+  const before = await pages(feedDir);
+  const lastPage = parseInt(before.at(-1));
+  expect(lastPage).toBeGreaterThan(3);
 
+  // the checkpoint doesn't need the triplestore
+  load('');
   const result = await checkpoint('cp1');
-  expect(result).toEqual({ checkpoint: '2026-01-01T00-00-00', lastPage: 4 });
+  expect(result).toEqual({ checkpoint: '2026-01-01T00-00-00', lastPage });
 
-  // pages 2 and 3 are gone, page 4 is still the last page
-  expect(await pages(feedDir)).toEqual(['1.ttl', '4.ttl']);
+  // pages 2 to L-1 are gone, page L is still the last page
+  expect(await pages(feedDir)).toEqual(['1.ttl', `${lastPage}.ttl`]);
   const checkpointDir = path.join(feedDir, 'checkpoints', result.checkpoint);
   expect(await readdir(path.join(feedDir, 'checkpoints'))).toEqual([
     result.checkpoint,
@@ -199,19 +218,17 @@ test('the history of the feed is purged as LMB does', async () => {
     ],
   ]);
 
-  // pages 1 and 4 have no members; page 1 points to the checkpoint, page 4 to nothing
-  const members = (quads) =>
-    quads.filter((q) => q.predicate.value === `${TREE}member`);
-  const next = (quads) =>
-    quads
-      .filter((q) => q.predicate.value === `${TREE}node`)
-      .map((q) => new URL(q.object.value).pathname);
+  // pages 1 and L have no members, page 1 points to the checkpoint
   const page1 = await parsePage(path.join(feedDir, '1.ttl'));
-  const page4 = await parsePage(path.join(feedDir, '4.ttl'));
   expect(members(page1)).toEqual([]);
-  expect(next(page1)).toEqual([path.join(checkpointDir, '1')]);
-  expect(members(page4)).toEqual([]);
-  expect(next(page4)).toEqual([]);
+  expect(
+    page1
+      .filter((q) => q.predicate.value === `${TREE}node`)
+      .map((q) => new URL(q.object.value).pathname),
+  ).toEqual([path.join(checkpointDir, '1')]);
+  expect(
+    members(await parsePage(path.join(feedDir, `${lastPage}.ttl`))),
+  ).toEqual([]);
 
   // the leaked title is nowhere in the feed anymore
   for (const page of await readdir(feedDir, { recursive: true })) {
@@ -221,24 +238,31 @@ test('the history of the feed is purged as LMB does', async () => {
     );
   }
 
-  // a client that starts at page 1 reads the checkpoint, then page 4
+  // a client that starts at page 1 reads the checkpoint, then page L: the latest version of every instance, without
+  // the removed one
   const fromStart = await follow(path.join(feedDir, '1.ttl'));
   expect(fromStart.read).toEqual([
     'cp1/1.ttl',
     ...checkpointPages.map((p) => `cp1/checkpoints/${result.checkpoint}/${p}`),
-    'cp1/4.ttl',
+    `cp1/${lastPage}.ttl`,
   ]);
-  expect(Object.keys(titles(fromStart.state)).sort()).toEqual(
-    [1, 2, 3, 4, 5].map((i) => ex(`agendapunt-cp1-${i}`)),
-  );
-  expect(fromStart.state.get(ex('zitting-cp1')).get(BEHANDELT)).not.toContain(
-    ex('geheim'),
-  );
+  expect(titles(fromStart.state)).toEqual({
+    [ex('geheim')]: 'Openbaar',
+    ...Object.fromEntries(
+      [1, 2, 3, 4].map((i) => [ex(`agendapunt-cp1-${i}`), `Punt ${i}`]),
+    ),
+  });
+  expect(fromStart.state.size).toBe(6);
+  expect(fromStart.tombstones.size).toBe(0);
 
-  // new members are written to page 4
+  // the pages of the checkpoint don't count as pages of the feed: new members go to page L
+  expect(config.cache.getLastPage(feedFolder('cp1'), true)).toBe(lastPage);
+  load(data('cp1', 5));
   await publish('cp1', [ex('agendapunt-cp1-2')]);
-  expect(members(await parsePage(path.join(feedDir, '4.ttl')))).toHaveLength(1);
-  expect(await pages(feedDir)).toEqual(['1.ttl', '4.ttl']);
+  expect(
+    members(await parsePage(path.join(feedDir, `${lastPage}.ttl`))),
+  ).toHaveLength(1);
+  expect(await pages(feedDir)).toEqual(['1.ttl', `${lastPage}.ttl`]);
 });
 
 test('the feed is paused while the checkpoint is written', async () => {
@@ -262,28 +286,23 @@ test('the feed is paused while the checkpoint is written', async () => {
   expect(result.lastPage).toBe(2);
 
   // the members written meanwhile come after the purge, on the last page
-  const page2 = await parsePage(path.join(feedDir, '2.ttl'));
-  expect(
-    page2.filter((q) => q.predicate.value === `${TREE}member`),
-  ).toHaveLength(2);
+  expect(members(await parsePage(path.join(feedDir, '2.ttl')))).toHaveLength(2);
   const fromStart = await follow(path.join(feedDir, '1.ttl'));
   expect(Object.keys(titles(fromStart.state)).sort()).toEqual(
     [1, 2, 3, 4].map((i) => ex(`agendapunt-cp2-${i}`)),
   );
 });
 
-test('a second checkpoint removes the first one', async () => {
+test('a second checkpoint reads the stream through the first one and removes it', async () => {
   load(data('cp3', 3));
   await publish('cp3', [
     ex('zitting-cp3'),
     ...[1, 2, 3].map((i) => ex(`agendapunt-cp3-${i}`)),
   ]);
   const first = await checkpoint('cp3');
+  await retitle('cp3', ex('agendapunt-cp3-1'), 'Punt 1', 'Punt 1 (nieuw)');
+  await remove('cp3', ex('agendapunt-cp3-3'));
   jest.setSystemTime(new Date('2026-01-01T00:00:01.000Z'));
-  await publish('cp3', [ex('agendapunt-cp3-1')]);
-  await updateSudo(
-    `DELETE WHERE { GRAPH <${SOURCE_GRAPH}> { <${ex('agendapunt-cp3-3')}> ?p ?o } }`,
-  );
   const second = await checkpoint('cp3');
 
   expect(second.checkpoint).not.toBe(first.checkpoint);
@@ -298,36 +317,28 @@ test('a second checkpoint removes the first one', async () => {
 
   const { state, read } = await follow(path.join(DATA, 'cp3', '1.ttl'));
   expect(read[1]).toBe(`cp3/checkpoints/${second.checkpoint}/1.ttl`);
-  expect(Object.keys(titles(state)).sort()).toEqual(
-    [1, 2].map((i) => ex(`agendapunt-cp3-${i}`)),
-  );
+  expect(titles(state)).toEqual({
+    [ex('agendapunt-cp3-1')]: 'Punt 1 (nieuw)',
+    [ex('agendapunt-cp3-2')]: 'Punt 2',
+  });
 });
 
 test('a feed without pages gets an empty page 1 and a last page, as ldes-delta-pusher starts a feed', async () => {
-  load(data('cp4', 5));
   const result = await checkpoint('cp4');
   expect(result.lastPage).toBe(2);
-  const checkpointPages = await pages(
-    path.join(DATA, 'cp4', 'checkpoints', result.checkpoint),
-  );
   expect(await pages(path.join(DATA, 'cp4'))).toEqual(['1.ttl', '2.ttl']);
   const { state, read } = await follow(path.join(DATA, 'cp4', '1.ttl'));
   expect(read).toEqual([
     'cp4/1.ttl',
-    ...checkpointPages.map((p) => `cp4/checkpoints/${result.checkpoint}/${p}`),
+    `cp4/checkpoints/${result.checkpoint}/1.ttl`,
     'cp4/2.ttl',
   ]);
-  expect(Object.keys(titles(state))).toHaveLength(5);
-
-  // the checkpoint has more pages than the feed: they don't count as pages of the feed (ldes-delta-pusher skips
-  // checkpoints/ too)
-  expect(config.cache.getLastPage(feedFolder('cp4'), true)).toBe(2);
-  await publish('cp4', [ex('agendapunt-cp4-1')]);
-  expect(await pages(path.join(DATA, 'cp4'))).toEqual(['1.ttl', '2.ttl']);
+  expect(state.size).toBe(0);
 });
 
 test('only one checkpoint of a feed at a time', async () => {
   load(data('cp5', 1));
+  await publish('cp5', [ex('zitting-cp5'), ex('agendapunt-cp5-1')]);
   const results = await Promise.allSettled([
     checkpoint('cp5'),
     checkpoint('cp5'),
