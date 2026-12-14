@@ -22,6 +22,10 @@ const CASES = [
   ['0006', 'one path leading to the bestuurseenheid is enough'],
   ['0007', 'an instance without a path is not published'],
   ['0008', 'the path is followed through any graph'],
+  [
+    '0009',
+    'an instance linked to the Gemeente is published on the Gemeente feed',
+  ],
 ];
 
 test.each(CASES)('%s: %s', async (name) => {
