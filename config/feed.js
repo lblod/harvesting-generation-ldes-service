@@ -19,10 +19,12 @@ PREFIX sro: <https://data.vlaanderen.be/ns/slimmeraadpleegomgeving#>
 PREFIX schema: <https://schema.org/>
 PREFIX dossier: <https://data.omgeving.vlaanderen.be/ns/dossier#>
 PREFIX adms: <http://www.w3.org/ns/adms#>
+PREFIX org: <http://www.w3.org/ns/org#>
 `;
 
-// from a bestuursorgaan (in tijd) to its bestuurseenheid
-const orgaan = 'mandaat:isTijdspecialisatieVan?/besluit:bestuurt';
+// from a bestuursorgaan (in tijd) to its bestuurseenheid, or the bestuurseenheid it is linked to (e.g. the
+// gemeente of an OCMW: ?ocmw org:linkedTo ?gemeente)
+const orgaan = 'mandaat:isTijdspecialisatieVan?/besluit:bestuurt/org:linkedTo?';
 const zitting = `besluit:isGehoudenDoor/${orgaan}`;
 const agendapunt = `^besluit:behandelt/${zitting}`;
 const behandeling = `dct:subject/${agendapunt}`;

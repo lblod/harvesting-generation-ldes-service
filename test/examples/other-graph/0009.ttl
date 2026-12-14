@@ -1,0 +1,7 @@
+@prefix besluit: <http://data.vlaanderen.be/ns/besluit#> .
+@prefix org: <http://www.w3.org/ns/org#> .
+@prefix ex: <http://ex.org/> .
+
+# the gemeente is linked to its OCMW, the job's bestuurseenheid (in another graph than SOURCE_GRAPH)
+<http://ex.org/bestuurseenheid/0009-gemeente> a besluit:Bestuurseenheid ;
+  org:linkedTo <http://ex.org/bestuurseenheid/0009> .
