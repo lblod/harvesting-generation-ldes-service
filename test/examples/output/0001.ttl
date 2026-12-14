@@ -1,0 +1,59 @@
+@prefix besluit: <http://data.vlaanderen.be/ns/besluit#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix eli: <http://data.europa.eu/eli/ontology#> .
+@prefix tree: <https://w3id.org/tree#> .
+@prefix ldes: <http://w3id.org/ldes#> .
+@prefix as: <https://www.w3.org/ns/activitystreams#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix v: <http://mu.semte.ch/services/ldes-time-fragmenter/versioned/> .
+
+# every instance is a member of its own, a link points to the canonical IRI, never to a version
+<http://example.org/ldes/0001> a ldes:EventStream, tree:Collection ;
+  tree:view <http://example.org/ldes/0001/1> ;
+  ldes:timestampPath prov:generatedAtTime ;
+  ldes:versionOfPath dct:isVersionOf ;
+  tree:member v:1, v:2, v:3, v:4, v:5, v:6, v:7 .
+<http://example.org/ldes/0001/1> a tree:Node .
+v:1 dct:isVersionOf <http://ex.org/zitting/1> ;
+  prov:generatedAtTime "2026-01-01T00:00:00.000Z"^^xsd:dateTime ;
+  a besluit:Zitting ;
+  besluit:isGehoudenDoor <http://ex.org/orgaan-in-tijd/1> ;
+  prov:wasDerivedFrom <http://ex.org/notulen> ;
+  besluit:heeftNotulen <http://ex.org/notulen> ;
+  besluit:behandelt <http://ex.org/agendapunt/1> .
+v:2 dct:isVersionOf <http://ex.org/agendapunt/1> ;
+  prov:generatedAtTime "2026-01-01T00:00:00.000Z"^^xsd:dateTime ;
+  a besluit:Agendapunt ;
+  dct:title "Budget"@nl ;
+  besluit:geplandOpenbaar true ;
+  prov:wasDerivedFrom <http://ex.org/notulen> .
+v:3 dct:isVersionOf <http://ex.org/behandeling/1> ;
+  prov:generatedAtTime "2026-01-01T00:00:00.000Z"^^xsd:dateTime ;
+  a besluit:BehandelingVanAgendapunt ;
+  dct:subject <http://ex.org/agendapunt/1> ;
+  besluit:openbaar true ;
+  besluit:heeftStemming <http://ex.org/stemming/1> ;
+  prov:wasDerivedFrom <http://ex.org/notulen> .
+v:4 dct:isVersionOf <http://ex.org/stemming/1> ;
+  prov:generatedAtTime "2026-01-01T00:00:00.000Z"^^xsd:dateTime ;
+  a besluit:Stemming ;
+  besluit:onderwerp "Budget" ;
+  besluit:gevolg "aangenomen" ;
+  prov:wasDerivedFrom <http://ex.org/notulen> .
+v:5 dct:isVersionOf <http://ex.org/notulen> ;
+  prov:generatedAtTime "2026-01-01T00:00:00.000Z"^^xsd:dateTime ;
+  dct:title "Notulen" .
+v:6 dct:isVersionOf <http://ex.org/besluit/1> ;
+  prov:generatedAtTime "2026-01-01T00:00:00.000Z"^^xsd:dateTime ;
+  a besluit:Besluit ;
+  eli:title "Budget 2026" ;
+  prov:wasGeneratedBy <http://ex.org/behandeling/1> ;
+  prov:wasDerivedFrom <http://ex.org/besluitenlijst> ;
+  eli:has_part <http://ex.org/artikel/1> .
+v:7 dct:isVersionOf <http://ex.org/artikel/1> ;
+  prov:generatedAtTime "2026-01-01T00:00:00.000Z"^^xsd:dateTime ;
+  a besluit:Artikel ;
+  eli:number "1" ;
+  prov:value "Het budget wordt goedgekeurd." ;
+  prov:wasDerivedFrom <http://ex.org/besluitenlijst> .

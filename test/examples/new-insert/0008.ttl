@@ -1,0 +1,19 @@
+@prefix besluit: <http://data.vlaanderen.be/ns/besluit#> .
+@prefix mandaat: <http://data.vlaanderen.be/ns/mandaat#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix eli: <http://data.europa.eu/eli/ontology#> .
+@prefix ex: <http://ex.org/> .
+
+# the orgaan and its bestuurseenheid are in another graph
+
+# no behandeling: the besluit is found through the orgaan that passed it
+<http://ex.org/besluit/1> a besluit:Besluit ;
+  eli:title "Budget 2026" ;
+  eli:passed_by <http://ex.org/orgaan-in-tijd/1> ;
+  prov:wasDerivedFrom <http://ex.org/besluitenlijst> ;
+  eli:has_part <http://ex.org/artikel/1> .
+# no prov:value
+<http://ex.org/artikel/1> a besluit:Artikel ;
+  eli:number "1" ;
+  prov:wasDerivedFrom <http://ex.org/besluitenlijst> .
