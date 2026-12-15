@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Purge the history of a feed
+
+A task `ldes-checkpoint` purges the history of the feed of the job's bestuurseenheid and restarts it from a checkpoint,
+based on the checkpoint of ldes-delta-pusher.
+
 ### LDES feed per bestuurseenheid
 
 One LDES feed per bestuurseenheid, `<BASE_URL><name>`, with its zittingen, agendapunten, behandelingen, stemmingen,

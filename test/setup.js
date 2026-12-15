@@ -4,14 +4,16 @@ import { join } from 'path';
 
 process.env.BASE_URL = 'http://example.org/ldes/';
 process.env.DATA_FOLDER = mkdtempSync(join(tmpdir(), 'ldes-'));
+process.env.MAX_PAGE_SIZE_BYTES = '1500';
 process.env.FEED_CONFIG_FILE = join(process.cwd(), 'config/feed.js');
 
-// no mu-javascript-template in the tests, and an in-memory triplestore
 jest.mock(
   'mu',
   () => ({
     sparqlEscapeUri: (uri) => `<${uri}>`,
     sparqlEscapeString: (value) => JSON.stringify(value),
+    sparqlEscapeDateTime: (value) =>
+      `"${value}"^^<http://www.w3.org/2001/XMLSchema#dateTime>`,
   }),
   { virtual: true },
 );

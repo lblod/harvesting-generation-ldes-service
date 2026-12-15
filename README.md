@@ -30,6 +30,35 @@ earlier in the harvester pipeline. When a `gen-ldes` task is scheduled:
 
 Blank nodes are never published: they can't be linked to from another member, and LDES clients can't handle them.
 
+## Purging the history of a feed (checkpoint)
+
+When something was published that should have stayed private, an admin can purge the history of the feed of a
+bestuurseenheid. It does what LMB does by hand (option B of "What to do in case inadvertently published data"), with
+a checkpoint as [ldes-delta-pusher](https://github.com/redpencilio/ldes-delta-pusher-service) writes it: its
+checkpoint functions are ported in `lib/checkpoint.js`. The checkpoint is the current state of the triplestore:
+
+1. remove the leaked data from the triplestore, e.g. with the `cleanup-sensitive-data` job
+2. run the `ldes-checkpoint` job for the bestuurseenheid
+
+This doesn't undo anything that clients did with what they already read.
+
+It is a task with operation `http://lblod.data.gift/id/jobs/concept/TaskOperation/ldes-checkpoint`, of a job with
+the bestuurseenheid as its `dct:subject`, like a `gen-ldes` task. In the job-controller config of the app, e.g.:
+
+```json
+"http://lblod.data.gift/id/jobs/concept/JobOperation/ldes-checkpoint": {
+  "tasksConfiguration": [
+    {
+      "currentOperation": null,
+      "nextOperation": "http://lblod.data.gift/id/jobs/concept/TaskOperation/ldes-checkpoint",
+      "nextIndex": "0"
+    }
+  ]
+}
+```
+
+
+
 ## Feed
 
 The feed is described in `config/feed.js`. Mount your own file on `/config/feed.js` to change it. It exports:
@@ -64,9 +93,13 @@ Environment variables, besides the [ldes-producer ones](https://github.com/lblod
 - `SOURCE_GRAPH` (`http://mu.semte.ch/graphs/public`): the published data
 - `BATCH_SIZE` (`10`)
 - `FEED_CONFIG_FILE` (`/config/feed.js`): the feed file
+- `MAX_PAGE_SIZE_BYTES` (`10000000`): the size of a page of a checkpoint, as in ldes-delta-pusher
+- `INITIAL_STATE_LIMIT` (`10000`): the instances of a kind written to a checkpoint per query, as in ldes-delta-pusher
 
 ## Tests
 
 `npm test`
 
 A test is a file with the same name in `test/examples/new-insert` (the harvested data, loaded in an in-memory triplestore) and/or `test/examples/to-remove`, and the expected first page of the feeds of `bestuurseenheid/<case>` (and `<case>-*`) in `test/examples/output`. Add it to `CASES` in `test/feed.test.js`.
+
+`test/checkpoint.test.js` follows a feed from page 1 (or from page C) the way a client does, after a checkpoint.

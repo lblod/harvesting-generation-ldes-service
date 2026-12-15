@@ -1,5 +1,8 @@
 export const TASK_GENERATING_LDES =
   'http://lblod.data.gift/id/jobs/concept/TaskOperation/gen-ldes';
+export const TASK_CHECKPOINT_LDES =
+  'http://lblod.data.gift/id/jobs/concept/TaskOperation/ldes-checkpoint';
+export const TASK_OPERATIONS = [TASK_GENERATING_LDES, TASK_CHECKPOINT_LDES];
 
 export const STATUS_BUSY =
   'http://redpencil.data.gift/id/concept/JobStatus/busy';
@@ -28,17 +31,19 @@ export const PREFIXES = `
   PREFIX mandaat: <http://data.vlaanderen.be/ns/mandaat#>
 `;
 
-// files produced by the diff step, used to find out what changed in this job
 export const INSERTED_FILE_NAME = 'new-insert-triples.ttl';
 export const REMOVED_FILE_NAME = 'to-remove-triples.ttl';
 
-// https://github.com/lblod/harvesting-diff-service
 export const DIFF_FILE_NAMES = [INSERTED_FILE_NAME, REMOVED_FILE_NAME];
 
 export const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 export const AS_TOMBSTONE = 'https://www.w3.org/ns/activitystreams#Tombstone';
 export const AS_FORMER_TYPE =
   'https://www.w3.org/ns/activitystreams#formerType';
+export const TREE_MEMBER = 'https://w3id.org/tree#member';
+export const TREE_RELATION = 'https://w3id.org/tree#relation';
+export const TREE_NODE = 'https://w3id.org/tree#node';
+export const DCT_IS_VERSION_OF = 'http://purl.org/dc/terms/isVersionOf';
 
 export const HIGH_LOAD_DATABASE_ENDPOINT =
   process.env.HIGH_LOAD_DATABASE_ENDPOINT || 'http://database:8890/sparql';
@@ -50,3 +55,6 @@ export const FEED_CONFIG_FILE =
   process.env.FEED_CONFIG_FILE || '/config/feed.js';
 
 export const BATCH_SIZE = parseInt(process.env.BATCH_SIZE || '10');
+export const CHECKPOINTS_FOLDER = 'checkpoints';
+export const EXT_LDES_CHECKPOINT =
+  'http://mu.semte.ch/vocabularies/ext/ldesCheckpoint';
