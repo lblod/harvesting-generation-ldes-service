@@ -1,6 +1,5 @@
 export const TASK_GENERATING_LDES =
   'http://lblod.data.gift/id/jobs/concept/TaskOperation/gen-ldes';
-// clears the history of the feed of the job's bestuurseenheid and restarts it from a checkpoint
 export const TASK_CHECKPOINT_LDES =
   'http://lblod.data.gift/id/jobs/concept/TaskOperation/ldes-checkpoint';
 export const TASK_OPERATIONS = [TASK_GENERATING_LDES, TASK_CHECKPOINT_LDES];
@@ -32,11 +31,9 @@ export const PREFIXES = `
   PREFIX mandaat: <http://data.vlaanderen.be/ns/mandaat#>
 `;
 
-// files produced by the diff step, used to find out what changed in this job
 export const INSERTED_FILE_NAME = 'new-insert-triples.ttl';
 export const REMOVED_FILE_NAME = 'to-remove-triples.ttl';
 
-// https://github.com/lblod/harvesting-diff-service
 export const DIFF_FILE_NAMES = [INSERTED_FILE_NAME, REMOVED_FILE_NAME];
 
 export const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
@@ -58,9 +55,6 @@ export const FEED_CONFIG_FILE =
   process.env.FEED_CONFIG_FILE || '/config/feed.js';
 
 export const BATCH_SIZE = parseInt(process.env.BATCH_SIZE || '10');
-
-// as in ldes-delta-pusher: the checkpoints of a feed are in <DATA_FOLDER>/<name>/checkpoints/<checkpoint>/, and listed
-// in <DATA_FOLDER>/<name>/checkpoints.ttl
 export const CHECKPOINTS_FOLDER = 'checkpoints';
 export const EXT_LDES_CHECKPOINT =
   'http://mu.semte.ch/vocabularies/ext/ldesCheckpoint';

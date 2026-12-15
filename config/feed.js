@@ -1,12 +1,3 @@
-// The instances published on the feed of a bestuurseenheid. Every instance is a member of its own: it is versioned on
-// its own, and links to other instances point to their canonical IRI, never to a version.
-//
-// An instance kind is:
-// - where: what makes ?s an instance (its type, or the target of its shape)
-// - paths: property paths from ?s to its besluit:Bestuurseenheid. An instance is published on the feed of the
-//   bestuurseenheid of the job (its dct:subject) when one of its paths leads there
-// - properties: the properties that are published (the ones of its shape), as they are in the triplestore
-
 export const prefixes = `
 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX besluit: <http://data.vlaanderen.be/ns/besluit#>

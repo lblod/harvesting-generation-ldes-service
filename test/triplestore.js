@@ -6,7 +6,6 @@ const RDF_LANG_STRING = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#langString';
 
 let store = new Store();
 
-// a graph that isn't SOURCE_GRAPH
 const OTHER_GRAPH = 'http://ex.org/graphs/other';
 
 export function load(ttl, other = '') {

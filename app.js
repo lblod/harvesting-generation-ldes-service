@@ -45,7 +45,6 @@ app.post('/delta', async function (req, res, next) {
       return res.status(204).send();
     }
     for (let entry of entries) {
-      // NOTE: we don't wait as we do not want to keep hold off the connection.
       runTask(entry).catch((e) => console.error(e));
     }
     return res.status(200).send().end();

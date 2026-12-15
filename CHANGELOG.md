@@ -4,14 +4,8 @@
 
 ### Purge the history of a feed
 
-A task `ldes-checkpoint` purges the history of the feed of the job's bestuurseenheid as LMB does (option B), with a
-checkpoint as ldes-delta-pusher writes it.
-
-- the feed is paused while the task runs
-- the checkpoint (the state of the triplestore) is written to `<DATA_FOLDER>/<name>/checkpoints/<checkpoint>/` and
-  listed in `<name>/checkpoints.ttl`; its last page points to the last page L of the feed
-- page L loses its members, page 1 points to the checkpoint, pages 2 to L-1 and earlier checkpoints are removed
-- the pages of the checkpoints don't count as pages of the feed
+A task `ldes-checkpoint` purges the history of the feed of the job's bestuurseenheid and restarts it from a checkpoint,
+based on the checkpoint of ldes-delta-pusher.
 
 ### LDES feed per bestuurseenheid
 

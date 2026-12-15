@@ -26,7 +26,6 @@ const PREFIXES = `
 @prefix ex: <http://ex.org/> .
 `;
 
-// a zitting of the bestuurseenheid <name> with agendapunten 1 to n
 function data(name, n) {
   const agendapunten = Array.from({ length: n }, (_, i) => i + 1);
   return `${PREFIXES}
@@ -67,7 +66,6 @@ function checkpoint(name) {
   return writeCheckpoint(feed, ex(`bestuurseenheid/${name}`), name);
 }
 
-// the instance is removed from the triplestore and gets a tombstone on the feed, as a harvesting job does
 async function remove(name, subject) {
   await updateSudo(
     `DELETE WHERE { GRAPH <${SOURCE_GRAPH}> { <${subject}> ?p ?o } }`,
@@ -87,7 +85,6 @@ async function retitle(name, subject, from, to) {
 const members = (quads) =>
   quads.filter((q) => q.predicate.value === `${TREE}member`);
 
-// the pages in the folder, without the pages of its checkpoints
 async function pages(folder) {
   if (!existsSync(folder)) return [];
   return (await readdir(folder, { recursive: true }))
@@ -102,8 +99,6 @@ async function parsePage(file) {
   );
 }
 
-// Reads the feed as a client does, from the page in file: every version replaces its instance, a tombstone removes it.
-// Returns the state (instance -> predicate -> values), the pages read and the tombstones read.
 async function follow(file) {
   const state = new Map();
   const read = [];
@@ -140,7 +135,6 @@ async function follow(file) {
       }
       state.set(instance, properties);
     }
-    // the relation of this page itself, as a client follows it
     const self = `file://${file.replace(/\.ttl$/, '')}`;
     const own = quads.find(
       (q) =>
@@ -179,14 +173,12 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
     ex('geheim'),
     ...[1, 2, 3, 4, 5].map((i) => ex(`agendapunt-cp1-${i}`)),
   ]);
-  // the leak is removed from the triplestore only, as the cleanup-sensitive-data job does: nothing on the feed
   await updateSudo(
     `DELETE WHERE { GRAPH <${SOURCE_GRAPH}> { <${ex('geheim')}> ?p ?o } }`,
   );
   await updateSudo(
     `DELETE WHERE { GRAPH <${SOURCE_GRAPH}> { ?s <${BEHANDELT}> <${ex('geheim')}> } }`,
   );
-  // a title changed in the triplestore, without a new version on the feed; an agendapunt was removed with a tombstone
   await updateSudo(`
     DELETE DATA { GRAPH <${SOURCE_GRAPH}> { <${ex('agendapunt-cp1-1')}> <${TITLE}> "Punt 1" } } ;
     INSERT DATA { GRAPH <${SOURCE_GRAPH}> { <${ex('agendapunt-cp1-1')}> <${TITLE}> "Punt 1 (nieuw)" } }`);
@@ -204,7 +196,6 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
     lastPage,
   });
 
-  // pages 2 to 41 are gone, 42 is kept, 43 is the new last page
   expect(await pages(feedDir)).toEqual([
     '1.ttl',
     `${cutPage}.ttl`,
@@ -217,7 +208,6 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
   const checkpointPages = await pages(checkpointDir);
   expect(checkpointPages.length).toBeGreaterThan(1);
 
-  // listed as ldes-delta-pusher does
   const list = await parsePage(path.join(feedDir, 'checkpoints.ttl'));
   expect(
     list.map((q) => [q.subject.value, q.predicate.value, q.object.value]),
@@ -234,7 +224,6 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
     ],
   ]);
 
-  // pages 1 and 42 have no members and only point to the first page of the checkpoint, 43 is empty
   for (const page of ['1.ttl', `${cutPage}.ttl`]) {
     const quads = await parsePage(path.join(feedDir, page));
     expect(members(quads)).toEqual([]);
@@ -248,7 +237,6 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
     members(await parsePage(path.join(feedDir, `${lastPage}.ttl`))),
   ).toEqual([]);
 
-  // the leaked title is nowhere in the feed anymore
   for (const page of await readdir(feedDir, { recursive: true })) {
     if (!page.endsWith('.ttl')) continue;
     expect(await readFile(path.join(feedDir, page), 'utf-8')).not.toContain(
@@ -256,7 +244,6 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
     );
   }
 
-  // a client that starts at page 1 reads the checkpoint, then page L: the state of the triplestore
   const fromStart = await follow(path.join(feedDir, '1.ttl'));
   expect(fromStart.read).toEqual([
     'cp1/1.ttl',
@@ -273,7 +260,6 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
   expect(fromStart.state.get(ex('zitting-cp1')).get(BEHANDELT)).not.toContain(
     ex('geheim'),
   );
-  // the instances that were on the feed but are not in the triplestore anymore get a tombstone in the checkpoint
   expect(fromStart.tombstones).toEqual(
     new Map([
       [ex('agendapunt-cp1-5'), [AGENDAPUNT]],
@@ -281,14 +267,12 @@ test('the history of the feed is purged as LMB does, from the triplestore', asyn
     ]),
   );
 
-  // a client that was at page 42 reads it again, then the checkpoint with the tombstones, then 43
   const fromCut = await follow(path.join(feedDir, `${cutPage}.ttl`));
   expect(fromCut.read.at(-1)).toBe(`cp1/${lastPage}.ttl`);
   expect([...fromCut.tombstones.keys()].sort()).toEqual(
     [ex('agendapunt-cp1-5'), ex('geheim')].sort(),
   );
 
-  // the pages of the checkpoint don't count as pages of the feed: new members go to page 43
   expect(config.cache.getLastPage(feedFolder('cp1'), true)).toBe(lastPage);
   await publish('cp1', [ex('agendapunt-cp1-2')]);
   expect(
@@ -321,7 +305,6 @@ test('the feed is paused while the checkpoint is written', async () => {
   ]);
   expect(result).toMatchObject({ cutPage: 2, lastPage: 3 });
 
-  // the members written meanwhile come after the purge, on the new last page
   expect(members(await parsePage(path.join(feedDir, '3.ttl')))).toHaveLength(2);
   const fromStart = await follow(path.join(feedDir, '1.ttl'));
   expect(Object.keys(titles(fromStart.state)).sort()).toEqual(
@@ -382,7 +365,6 @@ test('a feed without pages gets an empty page 1 and a last page, as ldes-delta-p
   ]);
   expect(state.size).toBe(6);
 
-  // the checkpoint has more pages than the feed: they don't count as pages of the feed
   expect(config.cache.getLastPage(feedFolder('cp4'), true)).toBe(3);
 });
 

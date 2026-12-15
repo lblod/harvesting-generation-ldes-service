@@ -56,7 +56,6 @@ test.each(CASES)('%s: %s', async (name) => {
   expect(difference(expected, actual)).toBe('');
 });
 
-// the first page of the feed <name>, and of the feeds <name>-*
 async function readPages(name) {
   let pages = '';
   for (const feed of await readdir(process.env.DATA_FOLDER)) {
